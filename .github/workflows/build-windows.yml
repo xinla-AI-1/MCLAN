@@ -1,0 +1,63 @@
+name: Build Windows exe
+
+# 在 GitHub 托管的 Windows runner 上产出真正的 MCLAN.exe：
+# PyInstaller 不支持交叉编译，所以这一步必须在 Windows 上跑。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyInstaller
+        run: python -m pip install --disable-pip-version-check --upgrade pip pyinstaller
+
+      - name: Verify vendored MSI
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "assets/vendor/*.msi" | Select-Object -First 1
+          if (-not $msi) { throw "assets/vendor/ 下没有 MSI" }
+          $sha = (Get-FileHash $msi.FullName -Algorithm SHA256).Hash.ToLower()
+          Write-Output "MSI: $($msi.Name)  sha256=$sha  size=$($msi.Length)"
+          if ($sha -ne "7bfed60ad61b785c914b38b61555a975488e1d3ec472dbfb2fcdf498fca75242") {
+            throw "随包 MSI 哈希不匹配，拒绝构建"
+          }
+
+      - name: Build onefile exe
+        run: python tools/build_exe.py
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MCLAN-windows-x64
+          path: dist/MCLAN.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish rolling release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "MCLAN-latest"
+          gh release view $tag | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag "dist/MCLAN.exe" --title "MCLAN 最新构建" --notes "由 build-windows.yml 在 windows-latest 上自动构建；每次推送 main 覆盖更新同名附件。"
+          } else {
+            gh release upload $tag "dist/MCLAN.exe" --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { throw "发布 release 失败" }
+          gh release view $tag --json tagName,assets,publishedAt
