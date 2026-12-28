@@ -63,6 +63,13 @@ def build() -> int:
 
 
 if __name__ == "__main__":
+    # Windows CI/控制台常是 cp1252，中文 print 会 UnicodeEncodeError；
+    # 强制 UTF-8 输出（同时由 workflow 设 PYTHONUTF8/PYTHONIOENCODING 双保险）。
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     print(f"MCLAN 打包 → {ROOT}")
     precheck()
     raise SystemExit(build())
