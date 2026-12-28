@@ -14,6 +14,17 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 
 from . import constants as C
+from . import winhide
+
+
+def _wg_bin() -> str:
+    """优先用引导模块检测到的绝对路径。
+
+    MSI 首次静默安装后，本次进程的 PATH 还没刷新，裸 "wg" 会解析失败，
+    导致身份退化成占位密钥（WireGuard 配置会直接非法）。
+    """
+    from . import bootstrap
+    return bootstrap.detect() or "wg"
 
 
 def _b64(raw: bytes) -> str:
@@ -23,7 +34,8 @@ def _b64(raw: bytes) -> str:
 def _wg(*args: str) -> str | None:
     try:
         out = subprocess.run(
-            ["wg", *args], capture_output=True, text=True, timeout=5, check=True
+            [_wg_bin(), *args], capture_output=True, text=True, timeout=5, check=True,
+            **winhide.hidden_window_kwargs(),
         )
         return out.stdout.strip()
     except (FileNotFoundError, subprocess.SubprocessError):
@@ -33,11 +45,14 @@ def _wg(*args: str) -> str | None:
 def _gen_keypair() -> tuple[str, str, str]:
     """优先用 wg genkey/pubkey 生成合法 Curve25519 密钥对。"""
     try:
-        priv = subprocess.run(["wg", "genkey"], capture_output=True,
-                              text=True, timeout=5, check=True).stdout.strip()
-        pub = subprocess.run(["wg", "pubkey"], input=priv + "\n",
+        wg = _wg_bin()
+        priv = subprocess.run([wg, "genkey"], capture_output=True,
+                              text=True, timeout=5, check=True,
+                              **winhide.hidden_window_kwargs()).stdout.strip()
+        pub = subprocess.run([wg, "pubkey"], input=priv + "\n",
                              capture_output=True, text=True, timeout=5,
-                             check=True).stdout.strip()
+                             check=True,
+                             **winhide.hidden_window_kwargs()).stdout.strip()
         if priv and pub:
             return priv, pub, "wg"
     except (FileNotFoundError, subprocess.SubprocessError):
@@ -67,6 +82,14 @@ class Identity:
         return self.key_source == "wg"
 
 
+def _save(ident: Identity, path: Path) -> None:
+    path.write_text(json.dumps(asdict(ident), ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+
 def load_or_create(role: str = "auto") -> Identity:
     """幂等：已有身份直接复用，绝不重新生成第二份。"""
     C.DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -74,7 +97,16 @@ def load_or_create(role: str = "auto") -> Identity:
     if path.exists():
         try:
             d = json.loads(path.read_text(encoding="utf-8"))
-            return Identity(**d)
+            ident = Identity(**d)
+            # 首次运行若早于 WireGuard 引导，会留下占位密钥（key_source=fallback）。
+            # 这类密钥不是合法 Curve25519，WireGuard 配置必然失败；装好后就地升级，
+            # 保留虚拟 IP / 预共享密钥 / 创建时间，不破坏"只有一份身份"的设定。
+            if not ident.usable:
+                priv, pub, source = _gen_keypair()
+                if source == "wg":
+                    ident.private_key, ident.public_key, ident.key_source = priv, pub, source
+                    _save(ident, path)
+            return ident
         except (json.JSONDecodeError, TypeError):
             pass  # 损坏则重建，仍只保留一份
 
@@ -91,11 +123,7 @@ def load_or_create(role: str = "auto") -> Identity:
         key_source=source,
         created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
     )
-    path.write_text(json.dumps(asdict(ident), ensure_ascii=False, indent=2), encoding="utf-8")
-    try:
-        path.chmod(0o600)
-    except OSError:
-        pass
+    _save(ident, path)
     return ident
 
 

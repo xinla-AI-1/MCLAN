@@ -30,9 +30,10 @@ class MCLANApp(tk.Tk):
         self.configure(bg=T.BG)
         self.F = T.fonts(self)
 
-        self.ident = ID.load_or_create()
-        # 先引导 WireGuard（含随包静默安装），再挑后端，保证能检测到刚装好的 wg.exe
+        # 顺序要紧：先引导 WireGuard（含随包静默安装），再生成/载入身份，
+        # 否则首次运行会用不上 wg genkey，退化成非法的占位密钥。
         self.boot = BOOT.ensure()
+        self.ident = ID.load_or_create()
         self.nic = NIC.VirtualNIC(self.ident)
         self.link: PEER.PeerLink | None = None
         self.logs: list[str] = []

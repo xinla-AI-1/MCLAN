@@ -141,6 +141,11 @@ GitHub 托管的 `windows-latest` 上构建，**每次推送 main 自动覆盖**
 CI 构建前会校验随包 MSI 的 SHA-256 与官方清单一致；产物约 14 MB，
 含 WireGuard 1.1.1 MSI 与红石块图标。首次运行会弹一次 UAC 提权。
 
+**不闪黑框**：所有 `subprocess` 调用（`wg` / `netsh` / `sc` / `clip` /
+`wireguard.exe`）统一带 `CREATE_NO_WINDOW` + `STARTUPINFO(SW_HIDE)`，
+见 `mclan/winhide.py`。两个例外：「打开文件夹」是用户主动要的窗口，
+以及首次安装时的 UAC 同意弹窗（系统安全 UI，只有一次）。
+
 ---
 
 ## 使用步骤

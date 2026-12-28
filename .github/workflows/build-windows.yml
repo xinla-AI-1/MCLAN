@@ -45,6 +45,8 @@ jobs:
         run: |
           python tools/test_nic_robust.py *>&1 | Tee-Object -FilePath ci-build.log
           if ($LASTEXITCODE -ne 0) { throw "回归测试失败，详见 ci-build.log" }
+          python tools/test_winhide.py *>&1 | Tee-Object -FilePath ci-build.log -Append
+          if ($LASTEXITCODE -ne 0) { throw "回归测试失败，详见 ci-build.log" }
 
       - name: Build onefile exe
         shell: pwsh

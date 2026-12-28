@@ -81,6 +81,7 @@ mclan/nic.py             虚拟网卡生命周期 + Linux/Windows/DryRun 后端
 mclan/peer.py            同 socket 打洞、端点学习、保活
 mclan/gui/app.py         tkinter 界面 + 生命周期接线
 mclan/gui/theme.py       深色主题
+mclan/winhide.py       Windows 子进程隐藏控制台（CREATE_NO_WINDOW + SW_HIDE）
 mclan/bootstrap.py       WireGuard 随包内置 / 首次运行引导
 assets/vendor/           随包 MSI（官方 1.1.1 amd64，SHA256 已核，见 docs/WIREGUARD_BUNDLE.md）
 assets/                  红石块 png + ico
@@ -90,6 +91,7 @@ MCLAN.spec               PyInstaller onefile 配置（MSI/图标作为 datas）
 build.bat                Windows 双击打包入口
 tools/build_exe.py       打包与资源自检
 tools/test_nic_robust.py _run 健壮性回归测试（CI 门禁）
+tools/test_winhide.py    隐藏窗口与身份升级回归测试（CI 门禁）
 tools/adopt_root_msi.py  根目录 MSI 校验归位
 tools/fetch_vendor.py    下载 / 本地导入 MSI
 tools/make_icon.py       图标生成脚本
@@ -119,6 +121,14 @@ tools/make_icon.py       图标生成脚本
   （UTF-8→mbcs→GBK→latin-1）兜底，输出永远是字符串；`create()` 失败不再
   误报"已安装为手动服务"；`enable()` 在 ensure 失败时直接返回真实原因。
   回归测试 `tools/test_nic_robust.py` 6 项全绿，已接入 CI 门禁。
+- **黑框闪屏已修**：GUI 子系统进程启动 console 程序（wg.exe/netsh/sc/clip）会
+  新建控制台窗口。新增 `mclan/winhide.py` 提供 `hidden_window_kwargs()`，
+  所有 subprocess 调用点统一 `**` 展开 `CREATE_NO_WINDOW` + `STARTUPINFO(SW_HIDE)`；
+  例外：地址簿的 `explorer /select,`（故意显示）与首次安装的 UAC 弹窗（系统 UI）。
+- **占位身份隐患同步修掉**：原先 `ID.load_or_create()` 早于 `BOOT.ensure()`，
+  首次运行拿不到 `wg genkey`，会永久写入 `key_source=fallback` 的非 Curve25519
+  密钥，以后联调必然失败。现 app.py 先引导再载入身份；`load_or_create()` 检测到
+  fallback 且 wg 可用时就地升级密钥，保留虚拟 IP / PSK / 创建时间，仍只有一份身份。
 - **随包 1.1.1 MSI 已实证兼容**（见 `docs/WIREGUARD_BUNDLE.md` 对应章节）：
   SHA256 与微软 winget 清单逐字一致，OLE 内有数字签名流，构建于 2026-09-20；
   `/installtunnelservice`、`WireGuardTunnel$` 服务名、`wg setconf/show/endpoints`、
@@ -140,6 +150,8 @@ tools/make_icon.py       图标生成脚本
 由此发现并修复 `constants.py` 编辑时 `AB_DIR` 被注释吞掉的真实缺陷。
 真机崩溃回归后新增 `tools/test_nic_robust.py`（6 项：stdout 空/stderr None、
 双 None、仅 stderr、UTF-8 与 GBK 解码、子进程异常、超时），已接入 CI 门禁。
+新增 `tools/test_winhide.py`（8 项：隐藏参数透传/缺失降级/explorer 不隐藏/
+clip 隐藏/占位身份就地升级/合法身份不动），同样接入 CI 门禁。
 
 ## 待办 / 下一步
 

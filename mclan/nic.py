@@ -18,6 +18,7 @@ import subprocess
 from dataclasses import dataclass
 
 from . import constants as C
+from . import winhide
 from .identity import Identity
 
 
@@ -52,6 +53,7 @@ def _run(cmd: list[str], *, input_text: str | None = None, timeout: int = 8) -> 
             cmd,
             input=input_text.encode("utf-8") if input_text is not None else None,
             capture_output=True, timeout=timeout,
+            **winhide.hidden_window_kwargs(),
         )
         out = (_decode(r.stdout) + "\n" + _decode(r.stderr)).strip()
         return r.returncode == 0, out

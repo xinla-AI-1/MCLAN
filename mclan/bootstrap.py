@@ -76,6 +76,8 @@ def _silent_install(msi: Path) -> tuple[bool, str]:
     except OSError as e:
         return False, f"解包 MSI 失败：{e}"
 
+    # 末位 0 = SW_HIDE：msiexec 自身不显示窗口。
+    # 但 UAC 同意弹窗是系统安全 UI，只在首次安装出现一次，无法也不应隐藏。
     args = f'/i "{target}" /qn DO_NOT_LAUNCH=1 /norestart'
     try:
         import ctypes

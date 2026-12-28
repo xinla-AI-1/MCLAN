@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import constants as C
+from . import winhide
 from .identity import Identity
 
 
@@ -165,7 +166,9 @@ def open_folder(path: Path) -> None:
 def copy_path(path: Path) -> None:
     text = str(Path(path).resolve())
     if sys.platform.startswith("win"):
-        subprocess.run(["clip"], input=text.encode("utf-16le"), check=False)
+        # clip.exe 是 console 程序，不加隐藏参数会闪一个黑框
+        subprocess.run(["clip"], input=text.encode("utf-16le"), check=False,
+                       **winhide.hidden_window_kwargs())
     elif sys.platform == "darwin":
         subprocess.run(["pbcopy"], input=text.encode(), check=False)
     else:
