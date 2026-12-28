@@ -43,6 +43,29 @@ distributed with your software**"，集成只需包含一个 `wintun.dll`；预�
 `embeddable-dll-service`，让第三方创建**完整独立的 Windows 服务**并嵌入
 WireGuard；比直接用底层 WireGuardNT 更推荐。适合以后要做成正式产品时换。
 
+## 国内拿不到官方 MSI 时
+
+`download.wireguard.com` 在国内常出现 `ERR_CONNECTION_TIMED_OUT`（`www.wireguard.com`
+同样不通）。**MSI 带 Authenticode 数字签名，只要 SHA256 与官方一致，从任何镜像
+拿到的都是同一份文件**，所以换来源不降低安全性。
+
+amd64 1.1.1 官方 SHA-256：
+`7bfed60ad61b785c914b38b61555a975488e1d3ec472dbfb2fcdf498fca75242`
+（arm64 `8336335c…ebd1bd4`，x86 `e3ec714f…8724`；最终以官方下载页为准）
+
+按推荐顺序：
+1. Win10/11 自带 winget（微软源仓，国内通常可达）：
+   `winget download --id WireGuard.WireGuard --exact --version 1.1.1 --download-directory "%USERPROFILE%\Downloads" --accept-package-agreements --accept-source-agreements --skip-license`
+   `download` 子命令默认把安装程序放进 Downloads；也可翻 `%LOCALAPPDATA%\Temp\WinGet` 缓存。
+   注意 winget 清单里的 InstallerUrl 仍指向厂商域名，个别网络下也会失败。
+2. 换网络 / 换 DNS（223.5.5.5、119.29.29.29）或手机热点重试官方直链。
+3. 国内软件下载站的 1.1.1 x64 MSI 本地镜像 —— **必须核 SHA256 + 数字签名**。
+
+拿到文件后一键导入（自动规范命名、清掉同架构旧版、打印校验结论）：
+```bash
+python3 tools/fetch_vendor.py --from-file "C:\Users\me\Downloads\wireguard-amd64-1.1.1.msi"
+```
+
 ## 结论与落地顺序
 
 **先做 A**：把 MSI 放进 `assets/vendor/`，`bootstrap.py` 负责检测 → 静默安装 →
