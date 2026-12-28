@@ -83,6 +83,41 @@ assets/vendor/wireguard-amd64-0.5.3.msi
 正是 `bootstrap.py` / `WindowsWgBackend` 依赖的两个可执行文件。
 `bootstrap._vendored_msi()` 用 `wireguard-{arch}-*.msi` 通配，已确认能认出它。
 
+### 0.5.3 与 MCLAN 的兼容性（二进制实证，非推测）
+
+已从 MSI 内 CAB 解出 `wg.exe` / `wireguard.exe`，逐项核对 `nic.py` 和
+`bootstrap.py` 实际用到的接口：
+
+| MCLAN 调用 | 0.5.3 是否含该字符串 | 结论 |
+| --- | --- | --- |
+| `wireguard.exe /installtunnelservice` | ✓ (2) | 支持 |
+| `wireguard.exe /uninstalltunnelservice` | ✓ (2) | 支持 |
+| `WireGuardTunnel$mc-lan0` 服务名 | ✓ | 命名规则一致，`sc config/start/stop` 可用 |
+| `WireGuardManager` | ✓ | 官方管理服务存在 |
+| `wg.exe setconf / show / endpoints / genkey / pubkey` | 全部 ✓ | 配置与查询链路完整 |
+| MSI 属性 `DO_NOT_LAUNCH` | ✓ (`InstallExecuteSequence` 里条件 `NOT DO_NOT_LAUNCH`) | 静默安装不弹官方 UI |
+| `wireguard-nt` / `WireGuardNT` | ✓ (4 / 3) | 已是 NT 内核驱动，不是老 Wintun 用户态 |
+| MSI 追加 `PATH` | ✓ (`PATH=-*PATH[~];[WireGuardFolder]`) | 装完 `wg.exe` 裸名可用 |
+
+据上述修了一个真实缺陷：`WindowsWgBackend` 原本硬编码 `self.wg = "wg.exe"`，
+**MSI 首次静默安装后本次进程的 PATH 尚未刷新**，同一次启动里 `wg setconf` 会失败；
+现改为取 `bootstrap.detect()` 的绝对路径。
+
+**结论：命令/属性/配置格式层面完全对得上，0.5.3 能驱动 MCLAN 全流程。**
+
+### 仍需真机确认的三点
+
+1. **驱动在较新 Win11 上的兼容性**：MSI 构建于 2021-12-22，早于 Win11 22H2 及
+   之后的版本；WireGuardNT 驱动签名是否被新版系统接受，沙盒无法验证。
+2. **首次安装的 UAC 与时序**：`ShellExecuteW(runas)` 弹一次提权，`bootstrap` 轮询
+   30×0.5 秒等 `wg.exe` 出现；慢机器上可能超时，界面会明确写"未完成"。
+3. **`sc stop` 与适配器竞态**：create 装完立刻把服务改手动并 stop，
+   up() 再 `sc start` 重建适配器，随后 `netsh ... admin=enabled`。服务启动到
+   适配器就绪之间可能有毫秒级竞态；真机若偶发"启用失败"，重试点一次启用即可。
+
+> 症状对照：若界面显示"模拟"，说明 `detect()` 没找到 `wg.exe`（装失败或权限不足）；
+> 若能显示 `mc-lan0` 和公钥指纹，则驱动链路已通。
+
 **风险要讲清楚**：这是 2021 年的 0.5.3，不是 1.1.1。它支持 Win10/11 与
 `/installtunnelservice`、`DO_NOT_LAUNCH` 等所需能力，但缺这几年的安全更新，
 在现代 Win11 版本上的驱动兼容性**未经真机实测**。它只是"让引导链路能跑通"

@@ -114,7 +114,10 @@ class WindowsWgBackend(Backend):
     name = "wireguard"
 
     def __init__(self) -> None:
-        self.wg = "wg.exe"
+        # 用引导模块检测到的绝对路径：MSI 首次静默安装后，本次进程的 PATH
+        # 还没刷新，裸 "wg.exe" 会解析失败。
+        from . import bootstrap
+        self.wg = bootstrap.detect() or "wg.exe"
         self.service = f"WireGuardTunnel${C.NIC_NAME}"
 
     def exists(self) -> bool:

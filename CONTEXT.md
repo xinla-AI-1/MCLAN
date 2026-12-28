@@ -101,6 +101,11 @@ tools/make_icon.py       图标生成脚本
   `java.exe`；游戏版本与模组严格一致；两台别用同一正版账号名；房主退世界全体掉线。
 - **管理员权限免不掉**：安装服务与适配器必须提权，内置分发只能省"手动下载"，
   省不了 UAC。
+- **0.5.3 兜底 MSI 命令层面已实证兼容**（见 `docs/WIREGUARD_BUNDLE.md` 对应章节）：
+  `/installtunnelservice`、`WireGuardTunnel$` 服务名、`wg setconf/show/endpoints`、
+  `DO_NOT_LAUNCH`、WireGuardNT 驱动、MSI 追加 PATH 全部核对通过。
+  由此修过 `WindowsWgBackend` 硬编码 `wg.exe` 的 PATH 刷新缺陷。
+  未验证项：2021 年驱动在较新 Win11 版本上是否被接受、UAC 时序、`sc stop` 竞态。
 
 ## 自测记录
 
