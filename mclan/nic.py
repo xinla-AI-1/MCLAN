@@ -22,14 +22,16 @@ from .identity import Identity
 
 
 def _decode(data: bytes | None) -> str:
-    """子进程输出按 UTF-8 → Windows ANSI(mbcs) → GBK → latin-1 依次尝试。
+    """子进程输出按 UTF-8 → GBK → Windows ANSI(mbcs) → latin-1 依次尝试。
 
-    中文 Windows 的 `netsh` 输出是系统 ANSI 代码页（cp936）字节，
-    硬编码 UTF-8 会把「已启用」解成乱码，导致 enabled() 永远判 False。
+    中文 Windows 的 `netsh` 输出是 cp936(GBK) 字节；硬编码 UTF-8 会把
+    「已启用」解成乱码，导致 enabled() 永远判 False。GBK 必须排在 mbcs 前：
+    英文版 Windows / CI runner 的 ANSI 是 cp1252，几乎任何字节都不报错，
+    抢先解码会把 GBK 中文变成乱码。latin-1 永不失败，作为最后兜底。
     """
     if not data:
         return ""
-    for enc in ("utf-8", "mbcs", "gbk", "latin-1"):
+    for enc in ("utf-8", "gbk", "mbcs", "latin-1"):
         try:
             return data.decode(enc)
         except (UnicodeDecodeError, LookupError):

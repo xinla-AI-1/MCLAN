@@ -41,7 +41,10 @@ jobs:
           }
 
       - name: Robustness tests
-        run: python tools/test_nic_robust.py
+        shell: pwsh
+        run: |
+          python tools/test_nic_robust.py *>&1 | Tee-Object -FilePath ci-build.log
+          if ($LASTEXITCODE -ne 0) { throw "回归测试失败，详见 ci-build.log" }
 
       - name: Build onefile exe
         shell: pwsh
@@ -58,6 +61,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if (-not (Test-Path ci-build.log)) { Write-Output "无构建日志可回传"; exit 0 }
           Copy-Item ci-build.log docs/ci-build.log -Force
           git add docs/ci-build.log
           git diff --cached --quiet; if ($LASTEXITCODE -eq 0) { Write-Output "日志无变化"; exit 0 }
