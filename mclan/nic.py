@@ -194,8 +194,9 @@ def pick_backend() -> Backend:
         if _run(["ip", "link", "show"])[0] and _run([b.wg, "show"])[0]:
             return b
     elif platform.system() == "Windows":
+        from . import bootstrap
         b = WindowsWgBackend()
-        if _run([b.wg, "show", "interfaces"])[0]:
+        if bootstrap.detect():
             return b
     return DryRunBackend()
 

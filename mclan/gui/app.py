@@ -12,6 +12,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .. import addressbook as AB
+from .. import bootstrap as BOOT
 from .. import constants as C
 from .. import identity as ID
 from .. import nic as NIC
@@ -30,6 +31,8 @@ class MCLANApp(tk.Tk):
         self.F = T.fonts(self)
 
         self.ident = ID.load_or_create()
+        # 先引导 WireGuard（含随包静默安装），再挑后端，保证能检测到刚装好的 wg.exe
+        self.boot = BOOT.ensure()
         self.nic = NIC.VirtualNIC(self.ident)
         self.link: PEER.PeerLink | None = None
         self.logs: list[str] = []
@@ -37,6 +40,7 @@ class MCLANApp(tk.Tk):
         self._icon()
         self._build()
         self._refresh()
+        self._log(f"WireGuard 引导：{self.boot.message}")
 
         # 软件开启 → 虚拟网卡启用（不开机自启）
         ok, msg = self.nic.enable()

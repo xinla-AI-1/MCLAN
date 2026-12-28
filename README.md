@@ -77,9 +77,32 @@ MCLAN/
 
 ---
 
+## WireGuard 内置（玩家不用自己下）
+
+`mclan/bootstrap.py` 在软件启动时检测 `wg.exe`；检测不到就从随包资源里解出官方
+MSI 并**静默安装**（`msiexec /i ... /qn DO_NOT_LAUNCH=1`），装完立刻交给
+`nic.py` 接管。方案选型、许可与三条备选路线见 `docs/WIREGUARD_BUNDLE.md`。
+
+```bash
+python3 tools/fetch_vendor.py            # 取 MSI 到 assets/vendor/
+# 核对官方下载页的版本、大小与数字签名后再打包
+```
+
+- 官方 Windows 客户端为 **MIT 许可**，允许随软件再分发；预编译签名
+  `wintun.dll` 的许可允许"随使用 Permitted API 的软件一起分发"。
+- **管理员权限免不掉**：安装适配器/服务必须提权，内置只省"手动下载"，省不了 UAC。
+- 官方 `/installtunnelservice` 建的服务默认开机自启，本仓库已用
+  `sc config ... start= demand` + `sc stop` 改成手动，**死设定不受影响**。
+- 没驱动也没 MSI 时降级 DryRun，界面标"模拟"，绝不假装已连上。
+
+> 长期凭据/密钥不进仓库：`data/identity.json`、`data/state.json`、
+> `data/addressbook/*.mclan`、`data/wg/*.conf` 全在 `.gitignore` 里。
+
+---
+
 ## 使用步骤
 
-1. 两台都装 WireGuard（Windows 提供 `wg.exe`，Linux 需内核模块），以管理员/root 运行 MCLAN。
+1. 两台直接运行 MCLAN（首次会自动引导 WireGuard），以管理员身份运行。
 2. 房主：地址簿页设好 **MC 联机端口**（默认 `25565`，用模组改端口时同步改这里并保存）→ 点「一键生成地址簿」→ 自动打开文件夹 → 把 `.mclan` 文件发给朋友。
 3. 朋友：点「导入地址簿」选文件；软件自动把端口设成房主写进文件的那个值。
 4. 房主：进单人世界 → Esc →「对局域网开放」→ 端口框填与软件一致的固定值（1.19.3+ 可自填）。
