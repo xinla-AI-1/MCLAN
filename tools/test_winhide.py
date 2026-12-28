@@ -63,10 +63,11 @@ class HiddenWindow(unittest.TestCase):
         self.assertIn("creationflags", m.call_args.kwargs)
         self.assertIn("startupinfo", m.call_args.kwargs)
 
-    def test_run_without_windows_constants_still_works(self):
-        """常量缺失时不能崩，只是退回无隐藏参数。"""
+    def test_run_without_create_no_window_still_works(self):
+        """CREATE_NO_WINDOW 不可用时退回 STARTUPINFO(SW_HIDE)，且不崩。"""
         stub = SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
         with mock.patch.object(winhide.platform, "system", return_value="Windows"), \
+             mock.patch.object(winhide.subprocess, "CREATE_NO_WINDOW", 0, create=True), \
              mock.patch.object(subprocess, "run", return_value=stub) as m:
             ok, _ = nic._run(["x"])
         self.assertTrue(ok)
