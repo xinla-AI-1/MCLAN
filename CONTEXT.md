@@ -73,7 +73,7 @@ STUN = stun.l.google.com:19302, stun.cloudflare.com:3478
 
 ```
 MCLAN.py                 入口
-mclan/constants.py       死设定、默认值、延迟基准
+mclan/constants.py       死设定、默认值、延迟基准、RES_DIR/DATA_DIR 分离
 mclan/identity.py        长期身份（幂等，只有一份）
 mclan/stun.py            RFC 5389 Binding，双服务器判 NAT 类型
 mclan/addressbook.py     生成 / 导入 / 作废旧版 / 打开文件夹 / 复制路径
@@ -85,6 +85,11 @@ mclan/bootstrap.py       WireGuard 随包内置 / 首次运行引导
 assets/vendor/           随包 MSI（官方 1.1.1 amd64，SHA256 已核，见 docs/WIREGUARD_BUNDLE.md）
 assets/                  红石块 png + ico
 docs/                    GUI 预览、WireGuard 内置方案
+MCLAN.spec               PyInstaller onefile 配置（MSI/图标作为 datas）
+build.bat                Windows 双击打包入口
+tools/build_exe.py       打包与资源自检
+tools/adopt_root_msi.py  根目录 MSI 校验归位
+tools/fetch_vendor.py    下载 / 本地导入 MSI
 tools/make_icon.py       图标生成脚本
 ```
 
@@ -112,8 +117,14 @@ tools/make_icon.py       图标生成脚本
 
 `python3 -m compileall`、身份幂等、STUN 解析器（构造 Binding Response）、
 地址簿生成/作废旧版/拒绝旧版导入、DryRun 生命周期、PeerLink 候选解析 —— 全绿；
-`xvfb-run` 无头启动 GUI 无异常；真实 STUN 探测拿到反射地址（沙盒出口两台
-STUN 看到不同公网 IP，判定 symmetric，正好复现"玄学"）。
+`xvfb-run` 无头启动源码 GUI 与**打包产物**均无异常；真实 STUN 探测拿到反射地址
+（沙盒出口两台 STUN 看到不同公网 IP，判定 symmetric，正好复现"玄学"）。
+
+打包验证（Linux 侧验证资源布局，Windows exe 仍须在 Windows 构建）：
+`MCLAN.spec` 实跑成功；CArchive TOC 内确认 `assets/vendor/wireguard-amd64-1.1.1.msi`
++ 两个图标；模拟 `sys.frozen` + `_MEIPASS` 时 `RES_DIR`/`_resources_msi()`/
+图标/`DATA_DIR` 定位全通过；打包产物无头启动不崩。
+由此发现并修复 `constants.py` 编辑时 `AB_DIR` 被注释吞掉的真实缺陷。
 
 ## 待办 / 下一步
 
@@ -121,6 +132,8 @@ STUN 看到不同公网 IP，判定 symmetric，正好复现"玄学"）。
 - [x] 受限网络下实测取到兜底 MSI（0.5.3）并随包放入 vendor
 - [x] 用户经第三方镜像拿到官方 1.1.1 MSI，校验 SHA256/签名流/CAB 后归位，
   删除 0.5.3 与根目录副本（`tools/adopt_root_msi.py`）
-- [ ] 打包成单 exe（PyInstaller），把 MSI 作为资源带进去
+- [x] 打包配置落地并验证：`MCLAN.spec` + `tools/build_exe.py` + `build.bat`，
+  MSI 与图标作为 datas 带进 `_MEIPASS/assets`，`RES_DIR` 与 `DATA_DIR` 分离
+- [ ] 在 Windows 真机跑 `build.bat` 产出 `dist/MCLAN.exe`（PyInstaller 不能交叉编译）
 - [ ] 两台真机联调：先看 NAT 类型，再生成地址簿
 - [ ] 实测 RTT 与 5 ms 基准对照，必要时按运营商调整

@@ -1,2 +1,7 @@
-# 无需第三方依赖：GUI 用 tkinter，网络用标准库。
-# 仅系统需预装 WireGuard（提供 wg / wg.exe 与 TUN 驱动）。
+# 运行时：零第三方依赖。GUI 用 tkinter，网络用标准库。
+# WireGuard 不需要玩家自己装：官方 1.1.1 amd64 MSI 已随包内置在 assets/vendor/，
+# 首次运行由 mclan/bootstrap.py 静默安装（需一次 UAC 提权）。
+#
+# 仅构建单文件 exe 时需要（见 MCLAN.spec / build.bat）：
+#   pyinstaller>=6.0
+# 在 Windows 上构建，PyInstaller 不支持交叉编译。

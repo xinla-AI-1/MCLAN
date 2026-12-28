@@ -51,16 +51,25 @@ Windows 后端把 WireGuard 隧道服务设为**手动启动**并停止，由 MC
 ```
 MCLAN/
 ├─ MCLAN.py                 入口
+├─ MCLAN.spec               PyInstaller 单文件打包配置
+├─ build.bat                Windows 双击打包入口
 ├─ mclan/
-│  ├─ constants.py          死设定、默认值、延迟基准
+│  ├─ constants.py          死设定、默认值、延迟基准、资源目录
+│  ├─ bootstrap.py          WireGuard 随包引导（检测 → 静默安装 → 校验）
 │  ├─ identity.py           长期身份（幂等，只有一份）
 │  ├─ stun.py               RFC 5389 Binding，双服务器判 NAT 类型
 │  ├─ addressbook.py        生成 / 导入 / 作废旧版 / 打开文件夹
 │  ├─ nic.py                虚拟网卡生命周期与多平台后端
 │  ├─ peer.py               同 socket 打洞、端点学习、保活
 │  └─ gui/                  深色主题界面
-├─ assets/                  红石块图标（png + ico）
-├─ tools/make_icon.py       图标生成脚本
+├─ assets/
+│  ├─ redstone_block.png / MCLAN.ico   红石块图标
+│  └─ vendor/wireguard-amd64-1.1.1.msi  随包官方 MSI（SHA256 已核）
+├─ tools/
+│  ├─ build_exe.py          打包与资源自检
+│  ├─ adopt_root_msi.py     根目录 MSI 校验归位
+│  ├─ fetch_vendor.py       下载 / 本地导入 MSI
+│  └─ make_icon.py          图标生成脚本
 └─ data/
    ├─ identity.json         本机长期身份（含密钥，不进仓库）
    ├─ state.json            当前地址簿版本与端口（不进仓库）
@@ -83,9 +92,13 @@ MCLAN/
 MSI 并**静默安装**（`msiexec /i ... /qn DO_NOT_LAUNCH=1`），装完立刻交给
 `nic.py` 接管。方案选型、许可与三条备选路线见 `docs/WIREGUARD_BUNDLE.md`。
 
+**仓库里已经放好官方 1.1.1 amd64 MSI**（`assets/vendor/`），SHA-256
+`7bfed60a…a75242` 与微软 winget 清单逐字一致；构建于 2026-09-20，内含签名流、
+`DO_NOT_LAUNCH`，CAB 里是 `wg.exe` + `wireguard.exe`。命令接口已逐项二进制实证。
+
 ```bash
-python3 tools/fetch_vendor.py            # 取 MSI 到 assets/vendor/
-# 核对官方下载页的版本、大小与数字签名后再打包
+python3 tools/fetch_vendor.py --from-file "<下载到的 MSI>"   # 换版本时导入
+python3 tools/adopt_root_msi.py                             # 上传根目录后归位
 ```
 
 - 官方 Windows 客户端为 **MIT 许可**，允许随软件再分发；预编译签名
@@ -100,13 +113,34 @@ python3 tools/fetch_vendor.py            # 取 MSI 到 assets/vendor/
 
 ---
 
+## 打包成单个 exe
+
+Windows 上双击 `build.bat`（或 `python tools/build_exe.py`），产物
+`dist/MCLAN.exe`。构建机需要 Python 3.10+ 与 pyinstaller；**PyInstaller 不支持
+交叉编译，Windows exe 必须在 Windows 上构建**。
+
+- `MCLAN.spec` 把图标与 `assets/vendor/*.msi` 作为 datas 带进 `_MEIPASS/assets/`
+- `constants.RES_DIR` 在 frozen 时指向解包目录读资源；`DATA_DIR` 仍落在 **exe 所在目录**
+  → exe 单独放桌面也能用，数据写在旁边的 `data/` 里
+- `console=False`、`upx=False`（不对 MSI 做 UPX，减少杀软误报）、`icon=MCLAN.ico`
+- 不注册开机自启、不留守护进程：exe 进程就是 MCLAN 进程本身
+
+实测验证：打包产物 TOC 内确有 `assets/vendor/wireguard-amd64-1.1.1.msi` 与两个图标；
+模拟 frozen 环境下 `RES_DIR`/`_resources_msi()`/图标/数据目录定位全部通过；
+无头启动打包后的 GUI 不崩溃。
+
+---
+
 ## 使用步骤
 
-1. 两台直接运行 MCLAN（首次会自动引导 WireGuard），以管理员身份运行。
-2. 房主：地址簿页设好 **MC 联机端口**（默认 `25565`，用模组改端口时同步改这里并保存）→ 点「一键生成地址簿」→ 自动打开文件夹 → 把 `.mclan` 文件发给朋友。
-3. 朋友：点「导入地址簿」选文件；软件自动把端口设成房主写进文件的那个值。
-4. 房主：进单人世界 → Esc →「对局域网开放」→ 端口框填与软件一致的固定值（1.19.3+ 可自填）。
-5. 朋友：多人游戏 →「直接连接」→ 输界面上显示的 `10.0.0.1:端口`。「连接状态」页可点「开始连接」触发打洞。
+1. 在 Windows 上跑 `build.bat` 得到 `dist/MCLAN.exe`，两人各放到自己的空文件夹里
+   （数据会写在 exe 旁边的 `data/`）。
+2. 两台都运行 `MCLAN.exe`：首次会弹 **一次 UAC 提权**，静默装随包的 WireGuard；
+   之后软件启动即启用 `mc-lan0`，退出即停用。以管理员身份运行最省事。
+3. 房主：地址簿页设好 **MC 联机端口**（默认 `25565`，用模组改端口时同步改这里并保存）→ 点「一键生成地址簿」→ 自动打开文件夹 → 把 `.mclan` 文件发给朋友。
+4. 朋友：点「导入地址簿」选文件；软件自动把端口设成房主写进文件的那个值。
+5. 房主：进单人世界 → Esc →「对局域网开放」→ 端口框填与软件一致的固定值（1.19.3+ 可自填）。
+6. 朋友：多人游戏 →「直接连接」→ 输界面上显示的 `10.0.0.1:端口`。「连接状态」页可点「开始连接」触发打洞。
 
 **前置与老坑**：Windows 防火墙放行 `java.exe`；游戏版本与模组严格一致；两台别用同一个正版账号名；房主退世界就全体掉线；虚拟接口 MTU 1450。
 

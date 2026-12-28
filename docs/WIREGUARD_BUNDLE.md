@@ -122,9 +122,12 @@ Win11 上是否被接受"的风险随之消除。
 
 ## 结论与落地顺序
 
-**先做 A**：把 MSI 放进 `assets/vendor/`，`bootstrap.py` 负责检测 → 静默安装 →
-校验 `wg.exe` 存在 → 交给 `nic.py`。这样现有代码几乎不动，死设定靠已有的
-`sc config start= demand` 保住。
+**A 方案已落地**：`assets/vendor/wireguard-amd64-1.1.1.msi` 已就位，
+`bootstrap.py` 负责检测 → 静默安装 → 校验 `wg.exe` 存在 → 交给 `nic.py`；
+死设定靠 `sc config start= demand` 保住。`MCLAN.spec` 把 MSI 与图标作为
+datas 带进单文件 exe 的 `_MEIPASS/assets/`，`constants.RES_DIR` 在 frozen
+时从那里读，数据仍写在 exe 旁边的 `data/`。构建入口为 `build.bat` /
+`tools/build_exe.py`，**只在 Windows 上产出 exe**。
 
 以后若嫌"装了个官方客户端"太重，再换 B：把后端从 `wg.exe` 切到
 `wireguard-go.exe` + `wintun.dll`，`bootstrap.py` 只换检测目标。

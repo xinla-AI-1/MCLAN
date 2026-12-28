@@ -28,13 +28,27 @@ def _app_home() -> Path:
 
 APP_HOME = _app_home()
 DATA_DIR = APP_HOME / "data"
+
+
+def _resource_home() -> Path:
+    """只读资源根：打包后为 PyInstaller 解包目录，源码运行为项目根。
+
+    与 APP_HOME 分开：数据（身份/地址簿/配置）永远写在 exe 旁边，
+    而图标与随包 MSI 从解包目录读，避免要求 exe 旁边再放一个 assets 目录。
+    """
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", APP_HOME))
+    return APP_HOME
+
+
+RES_DIR = _resource_home() / "assets"
+ASSETS_DIR = RES_DIR              # 兼容别名：只读资源目录
 AB_DIR = DATA_DIR / "addressbook"
 WG_DIR = DATA_DIR / "wg"
 STATE_FILE = DATA_DIR / "state.json"
 IDENTITY_FILE = DATA_DIR / "identity.json"
-ASSETS_DIR = APP_HOME / "assets"
-ICON_PNG = ASSETS_DIR / "redstone_block.png"
-ICON_ICO = ASSETS_DIR / "MCLAN.ico"
+ICON_PNG = RES_DIR / "redstone_block.png"
+ICON_ICO = RES_DIR / "MCLAN.ico"
 
 # —— 网络默认值 ——
 DEFAULT_MC_PORT = 25565          # 模组改端口时同步改这里，并写进地址簿

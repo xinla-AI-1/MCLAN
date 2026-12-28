@@ -31,27 +31,27 @@ class BootstrapResult:
     wg_path: str | None = None
 
 
-def _vendored_msi() -> Path | None:
-    """按架构挑随包 MSI；没有就返回 None（降级提示用户）。"""
+def _find_msi() -> Path | None:
+    """按架构挑随包 MSI；没有就返回 None（降级提示用户）。
+
+    源码运行与单文件打包都从 constants.RES_DIR 读（打包时指向 _MEIPASS）。
+    """
     arch = platform.machine().lower()
     key = "arm64" if "arm" in arch else ("x86" if arch in ("x86", "i386", "i686") else "amd64")
-    d = C.ASSETS_DIR / "vendor"
+    d = C.RES_DIR / "vendor"
     if not d.is_dir():
         return None
     hits = sorted(d.glob(f"wireguard-{key}-*.msi"))
     return hits[-1] if hits else None
+
+
+def _vendored_msi() -> Path | None:
+    return _find_msi()
 
 
 def _resources_msi() -> Path | None:
-    """PyInstaller 单文件模式下资源在 _MEIPASS。"""
-    base = Path(getattr(sys, "_MEIPASS", C.ASSETS_DIR))
-    d = base / "assets" / "vendor"
-    if not d.is_dir():
-        return None
-    arch = platform.machine().lower()
-    key = "arm64" if "arm" in arch else ("x86" if arch in ("x86", "i386", "i686") else "amd64")
-    hits = sorted(d.glob(f"wireguard-{key}-*.msi"))
-    return hits[-1] if hits else None
+    """PyInstaller 单文件模式下的资源定位（保留独立入口便于排查）。"""
+    return _find_msi()
 
 
 def detect() -> str | None:
