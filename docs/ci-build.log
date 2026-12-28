@@ -1,0 +1,36 @@
+test_both_none (__main__.RunRobust.test_both_none) ... ok
+test_stderr_only_and_nonzero (__main__.RunRobust.test_stderr_only_and_nonzero) ... ok
+test_stdout_empty_stderr_none (__main__.RunRobust.test_stdout_empty_stderr_none)
+本次真机崩溃的最小复现。 ... ok
+test_subprocess_exception_is_contained (__main__.RunRobust.test_subprocess_exception_is_contained) ... ok
+test_timeout_is_contained (__main__.RunRobust.test_timeout_is_contained) ... ok
+test_utf8_and_gbk_decode (__main__.RunRobust.test_utf8_and_gbk_decode) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.052s
+
+OK
+test_clip_is_hidden (__main__.HiddenWindow.test_clip_is_hidden) ... ok
+test_explorer_not_hidden (__main__.HiddenWindow.test_explorer_not_hidden)
+打开文件夹是用户主动要的窗口，不能被隐藏。 ... ok
+test_non_windows_returns_empty (__main__.HiddenWindow.test_non_windows_returns_empty) ... ok
+test_run_passes_kwargs_through (__main__.HiddenWindow.test_run_passes_kwargs_through) ... ok
+test_run_without_windows_constants_still_works (__main__.HiddenWindow.test_run_without_windows_constants_still_works)
+常量缺失时不能崩，只是退回无隐藏参数。 ... FAIL
+test_windows_returns_both_mechanisms (__main__.HiddenWindow.test_windows_returns_both_mechanisms) ... ok
+test_fallback_upgrades_in_place (__main__.IdentityUpgrade.test_fallback_upgrades_in_place) ... ok
+test_usable_identity_untouched (__main__.IdentityUpgrade.test_usable_identity_untouched) ... ok
+
+======================================================================
+FAIL: test_run_without_windows_constants_still_works (__main__.HiddenWindow.test_run_without_windows_constants_still_works)
+常量缺失时不能崩，只是退回无隐藏参数。
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\a\MCLAN\MCLAN\tools\test_winhide.py", line 73, in test_run_without_windows_constants_still_works
+    self.assertNotIn("creationflags", m.call_args.kwargs)
+AssertionError: 'creationflags' unexpectedly found in {'input': None, 'capture_output': True, 'timeout': 8, 'creationflags': 134217728, 'startupinfo': <subprocess.STARTUPINFO object at 0x0000022BDD8A9B50>}
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.015s
+
+FAILED (failures=1)
