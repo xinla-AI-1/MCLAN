@@ -29,11 +29,14 @@ BASE = "https://download.wireguard.com/windows-client/"
 
 ARCHES = ("amd64", "x86", "arm64")
 
-# 官方 1.1.1 各架构 SHA-256（第三方索引与 winget manifest 一致，最终以官方页为准）
+# 已观测到的 MSI SHA-256：(架构, 版本) -> (哈希, 来源说明)
+# 1.1.1 三个值来自 winget manifest / 第三方索引，最终以官方下载页为准。
 KNOWN_SHA256 = {
-    "amd64": "7bfed60ad61b785c914b38b61555a975488e1d3ec472dbfb2fcdf498fca75242",
-    "arm64": "8336335c738d4aff040fa9d11b752da65a80b6f41d3262d6ba5e82f97ebd1bd4",
-    "x86": "e3ec714fbfce3ba3a416671252e16cd71517a837a7ebd18b8c24b29a441e8724",
+    ("amd64", "1.1.1"): ("7bfed60ad61b785c914b38b61555a975488e1d3ec472dbfb2fcdf498fca75242", "官方 1.1.1"),
+    ("arm64", "1.1.1"): ("8336335c738d4aff040fa9d11b752da65a80b6f41d3262d6ba5e82f97ebd1bd4", "官方 1.1.1"),
+    ("x86", "1.1.1"): ("e3ec714fbfce3ba3a416671252e16cd71517a837a7ebd18b8c24b29a441e8724", "官方 1.1.1"),
+    ("amd64", "0.5.3"): ("76fcec042c5989c5b816cd32eaed1e5b1c3b998a4b1c9eca55f299e3314ef7e4",
+                        "GitHub 镜像仓库实测值（2021-12-22 构建，未与官方页核对）"),
 }
 
 FALLBACK_HINT = """
@@ -60,10 +63,12 @@ def _classify(name: str, data: bytes) -> tuple[str, str, str]:
     version = m.group(2) if m else "1.1.1"
     canon = f"wireguard-{arch}-{version}.msi"
     sha = _sha(data)
-    if arch in KNOWN_SHA256:
-        verdict = "与官方 SHA256 一致 ✓" if sha == KNOWN_SHA256[arch] else "⚠ SHA256 不一致，别用！"
+    known = KNOWN_SHA256.get((arch, version))
+    if known:
+        ok = sha == known[0]
+        verdict = f"与 {known[1]} SHA256 一致 ✓" if ok else "⚠ SHA256 不一致，别用！"
     else:
-        verdict = "未知架构，请自行核官方哈希"
+        verdict = "该版本无预置哈希，请自行核官方/镜像公布的 SHA256 与数字签名"
     return canon, arch, f"{sha}  {verdict}"
 
 

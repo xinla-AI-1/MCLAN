@@ -66,6 +66,28 @@ amd64 1.1.1 官方 SHA-256：
 python3 tools/fetch_vendor.py --from-file "C:\Users\me\Downloads\wireguard-amd64-1.1.1.msi"
 ```
 
+### 实测兜底：仓库里已放一份 0.5.3
+
+官方 1.1.1 在受限网络下始终拿不到；转而扫描 GitHub 可达通道，找到并**实际下载
+核验**了一份官方 amd64 MSI 放进 `assets/vendor/`：
+
+```
+assets/vendor/wireguard-amd64-0.5.3.msi
+2,842,624 字节  sha256 76fcec042c5989c5b816cd32eaed1e5b1c3b998a4b1c9eca55f299e3314ef7e4
+来源：https://github.com/No1C3/wireguard-windows-mirror/raw/main/wireguard-amd64-0.5.3.msi
+```
+
+核验结果：OLE/MSI 复合文档，Author `WireGuard LLC`，Subject
+`WireGuard: Fast, Modern, Secure VPN Tunnel`，Template `x64;1033`，
+构建时间 2021-12-22，CAB 内含 `wg.exe`(145K) 与 `wireguard.exe`(7.9M) ——
+正是 `bootstrap.py` / `WindowsWgBackend` 依赖的两个可执行文件。
+`bootstrap._vendored_msi()` 用 `wireguard-{arch}-*.msi` 通配，已确认能认出它。
+
+**风险要讲清楚**：这是 2021 年的 0.5.3，不是 1.1.1。它支持 Win10/11 与
+`/installtunnelservice`、`DO_NOT_LAUNCH` 等所需能力，但缺这几年的安全更新，
+在现代 Win11 版本上的驱动兼容性**未经真机实测**。它只是"让引导链路能跑通"
+的兜底；拿到 1.1.1 后直接删掉旧文件、放进新 MSI 即可，通配逻辑会自动改认新版。
+
 ## 结论与落地顺序
 
 **先做 A**：把 MSI 放进 `assets/vendor/`，`bootstrap.py` 负责检测 → 静默安装 →

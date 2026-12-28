@@ -82,7 +82,7 @@ mclan/peer.py            同 socket 打洞、端点学习、保活
 mclan/gui/app.py         tkinter 界面 + 生命周期接线
 mclan/gui/theme.py       深色主题
 mclan/bootstrap.py       WireGuard 随包内置 / 首次运行引导
-assets/vendor/           （可选）随包官方 MSI，由 tools/fetch_vendor.py 获取
+assets/vendor/           随包 MSI（当前为 0.5.3 兜底镜像，见 docs/WIREGUARD_BUNDLE.md）
 assets/                  红石块 png + ico
 docs/                    GUI 预览、WireGuard 内置方案
 tools/make_icon.py       图标生成脚本
@@ -112,7 +112,8 @@ STUN 看到不同公网 IP，判定 symmetric，正好复现"玄学"）。
 ## 待办 / 下一步
 
 - [x] 选定 WireGuard 内置方案并落地引导骨架（A 方案 + `bootstrap.py` + `fetch_vendor.py`）
-- [ ] 运行 `fetch_vendor.py` 取 MSI 并核对官方签名/哈希，随包分发
+- [x] 受限网络下实测取到兜底 MSI（0.5.3，已核验 OLE 头/作者/CAB 内 wg.exe），随包放入 vendor
+- [ ] 若拿到官方 1.1.1 MSI：替换 vendor 内旧文件并核 SHA256（通配逻辑自动改认）
 - [ ] 打包成单 exe（PyInstaller），把 MSI 作为资源带进去
 - [ ] 两台真机联调：先看 NAT 类型，再生成地址簿
 - [ ] 实测 RTT 与 5 ms 基准对照，必要时按运营商调整
