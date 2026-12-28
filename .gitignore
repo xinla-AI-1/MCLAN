@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+data/identity.json
+data/state.json
+data/addressbook/*.mclan
+data/wg/*.conf
+.venv/
+build/
+dist/

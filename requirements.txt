@@ -1,0 +1,2 @@
+# 无需第三方依赖：GUI 用 tkinter，网络用标准库。
+# 仅系统需预装 WireGuard（提供 wg / wg.exe 与 TUN 驱动）。
