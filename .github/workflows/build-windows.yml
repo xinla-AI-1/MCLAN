@@ -37,7 +37,25 @@ jobs:
           }
 
       - name: Build onefile exe
-        run: python tools/build_exe.py
+        shell: pwsh
+        run: |
+          python tools/build_exe.py *>&1 | Tee-Object -FilePath ci-build.log
+          Write-Output "BUILD_EXIT=$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller 构建失败，详见 ci-build.log" }
+
+      - name: Publish diagnostic log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          Copy-Item ci-build.log docs/ci-build.log -Force
+          git add docs/ci-build.log
+          git diff --cached --quiet; if ($LASTEXITCODE -eq 0) { Write-Output "日志无变化"; exit 0 }
+          git commit -m "ci: 上传 Windows 构建诊断日志 [skip ci]"
+          git push
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
