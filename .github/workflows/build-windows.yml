@@ -40,6 +40,9 @@ jobs:
             throw "随包 MSI 哈希不匹配，拒绝构建"
           }
 
+      - name: Robustness tests
+        run: python tools/test_nic_robust.py
+
       - name: Build onefile exe
         shell: pwsh
         run: |

@@ -120,6 +120,15 @@ Win11 上是否被接受"的风险随之消除。
 > 症状对照：若界面显示"模拟"，说明 `detect()` 没找到 `wg.exe`（装失败或权限不足）；
 > 若能显示 `mc-lan0` 和公钥指纹，则驱动链路已通。
 
+### 真机首跑暴露的问题（已修）
+
+Windows 上 `wireguard.exe` 属于 GUI 子系统程序，某些环境下 `subprocess.run`
+的 stdout 是空串、stderr 是 `None`；旧 `nic._run()` 直接
+`(r.stdout or r.stderr).strip()` → `AttributeError` 把整个软件带崩
+（"Unhandled exception in script"）。现改为 bytes 捕获 + 多编码兜底解码，
+并让 `create()` 失败时明确提示"以管理员身份运行"、不再误报成功。
+回归测试见 `tools/test_nic_robust.py`，已接入 CI。
+
 ## 结论与落地顺序
 
 **A 方案已落地**：`assets/vendor/wireguard-amd64-1.1.1.msi` 已就位，

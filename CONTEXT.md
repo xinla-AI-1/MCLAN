@@ -89,6 +89,7 @@ MCLAN.spec               PyInstaller onefile 配置（MSI/图标作为 datas）
 .github/workflows/build-windows.yml   Windows CI 构建 + 滚动 release
 build.bat                Windows 双击打包入口
 tools/build_exe.py       打包与资源自检
+tools/test_nic_robust.py _run 健壮性回归测试（CI 门禁）
 tools/adopt_root_msi.py  根目录 MSI 校验归位
 tools/fetch_vendor.py    下载 / 本地导入 MSI
 tools/make_icon.py       图标生成脚本
@@ -109,7 +110,15 @@ tools/make_icon.py       图标生成脚本
 - 真机需 WireGuard（Windows `wg.exe`）+ 管理员/root 权限；防火墙放行
   `java.exe`；游戏版本与模组严格一致；两台别用同一正版账号名；房主退世界全体掉线。
 - **管理员权限免不掉**：安装服务与适配器必须提权，内置分发只能省"手动下载"，
-  省不了 UAC。
+  省不了 UAC。`nic.is_admin()` 检测 + GUI 启动日志提示已加；非管理员时
+  `create()` 失败信息明确写"右键→以管理员身份运行"。
+- **真机崩溃已修（2026-12-28）**：Windows 上 `wireguard.exe` 是 GUI 子系统程序，
+  `_run` 的 `(r.stdout or r.stderr).strip()` 在 stdout=""、stderr=None 时抛
+  `AttributeError: 'NoneType' object has no attribute 'strip'`，启动直接弹
+  "Unhandled exception in script"。现改为 bytes 捕获 + `_decode()`
+  （UTF-8→mbcs→GBK→latin-1）兜底，输出永远是字符串；`create()` 失败不再
+  误报"已安装为手动服务"；`enable()` 在 ensure 失败时直接返回真实原因。
+  回归测试 `tools/test_nic_robust.py` 6 项全绿，已接入 CI 门禁。
 - **随包 1.1.1 MSI 已实证兼容**（见 `docs/WIREGUARD_BUNDLE.md` 对应章节）：
   SHA256 与微软 winget 清单逐字一致，OLE 内有数字签名流，构建于 2026-09-20；
   `/installtunnelservice`、`WireGuardTunnel$` 服务名、`wg setconf/show/endpoints`、
@@ -129,6 +138,8 @@ tools/make_icon.py       图标生成脚本
 + 两个图标；模拟 `sys.frozen` + `_MEIPASS` 时 `RES_DIR`/`_resources_msi()`/
 图标/`DATA_DIR` 定位全通过；打包产物无头启动不崩。
 由此发现并修复 `constants.py` 编辑时 `AB_DIR` 被注释吞掉的真实缺陷。
+真机崩溃回归后新增 `tools/test_nic_robust.py`（6 项：stdout 空/stderr None、
+双 None、仅 stderr、UTF-8 与 GBK 解码、子进程异常、超时），已接入 CI 门禁。
 
 ## 待办 / 下一步
 

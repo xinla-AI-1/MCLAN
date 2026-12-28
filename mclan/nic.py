@@ -21,13 +21,40 @@ from . import constants as C
 from .identity import Identity
 
 
+def _decode(data: bytes | None) -> str:
+    """子进程输出按 UTF-8 → Windows ANSI(mbcs) → GBK → latin-1 依次尝试。
+
+    中文 Windows 的 `netsh` 输出是系统 ANSI 代码页（cp936）字节，
+    硬编码 UTF-8 会把「已启用」解成乱码，导致 enabled() 永远判 False。
+    """
+    if not data:
+        return ""
+    for enc in ("utf-8", "mbcs", "gbk", "latin-1"):
+        try:
+            return data.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return ""
+
+
 def _run(cmd: list[str], *, input_text: str | None = None, timeout: int = 8) -> tuple[bool, str]:
+    """跑一次外部命令，永远返回 (ok, 文本)，绝不把异常抛给 GUI。
+
+    Windows 上 `wireguard.exe` 是 GUI 子系统程序，某些环境下
+    `subprocess.run` 的 stdout/stderr 会一个是空串、另一个是 None；
+    旧写法 `(r.stdout or r.stderr).strip()` 会直接 AttributeError 把整个软件带崩。
+    这里统一走 bytes + 兜底解码，输出永远是字符串。
+    """
     try:
-        r = subprocess.run(cmd, input=input_text, capture_output=True,
-                           text=True, timeout=timeout)
-        return r.returncode == 0, (r.stdout or r.stderr).strip()
-    except (FileNotFoundError, subprocess.SubprocessError) as e:
-        return False, str(e)
+        r = subprocess.run(
+            cmd,
+            input=input_text.encode("utf-8") if input_text is not None else None,
+            capture_output=True, timeout=timeout,
+        )
+        out = (_decode(r.stdout) + "\n" + _decode(r.stderr)).strip()
+        return r.returncode == 0, out
+    except (OSError, ValueError, UnicodeError, subprocess.SubprocessError) as e:
+        return False, f"{type(e).__name__}: {e}"
 
 
 @dataclass
@@ -109,6 +136,17 @@ class LinuxWgBackend(Backend):
         return True, "端点已清（下次由认证包重新学习）"
 
 
+def is_admin() -> bool:
+    """Windows 下判断是否管理员；非 Windows 一律按有权限处理（由后端自行判定）。"""
+    if platform.system() != "Windows":
+        return True
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
 class WindowsWgBackend(Backend):
     """Windows：wg.exe 管配置，netsh 管启停，sc 保证隧道服务为手动且不停留。"""
     name = "wireguard"
@@ -138,11 +176,13 @@ class WindowsWgBackend(Backend):
             "C:\\Program Files\\WireGuard\\wireguard.exe",
             "/installtunnelservice", str(conf),
         ])
-        if ok:
-            # 关键：改为手动启动，杜绝开机自启
-            _run(["sc", "config", self.service, "start=", "demand"])
-            _run(["sc", "stop", self.service])
-        return ok, out or "已安装为手动服务，由 MCLAN 接管启停"
+        if not ok:
+            hint = "" if is_admin() else "（MCLAN 未以管理员身份运行，请右键→以管理员身份运行）"
+            return False, out or f"创建隧道服务失败{hint}"
+        # 关键：改为手动启动，杜绝开机自启
+        _run(["sc", "config", self.service, "start=", "demand"])
+        _run(["sc", "stop", self.service])
+        return True, out or "已安装为手动服务，由 MCLAN 接管启停"
 
     def apply(self, cfg: str) -> tuple[bool, str]:
         conf = C.WG_DIR / f"{C.NIC_NAME}.conf"
@@ -240,7 +280,9 @@ class VirtualNIC:
         return ok, msg
 
     def enable(self) -> tuple[bool, str]:
-        self.ensure()
+        ok, msg = self.ensure()
+        if not ok:
+            return False, f"创建/复用 {C.NIC_NAME} 失败：{msg}"
         return self.backend.up()
 
     def disable(self) -> tuple[bool, str]:

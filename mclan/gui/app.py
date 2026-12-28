@@ -41,6 +41,8 @@ class MCLANApp(tk.Tk):
         self._build()
         self._refresh()
         self._log(f"WireGuard 引导：{self.boot.message}")
+        if not NIC.is_admin():
+            self._log("⚠ 未以管理员身份运行：创建/启用虚拟网卡可能失败，建议右键→以管理员身份运行")
 
         # 软件开启 → 虚拟网卡启用（不开机自启）
         ok, msg = self.nic.enable()
