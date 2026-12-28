@@ -82,7 +82,7 @@ mclan/peer.py            同 socket 打洞、端点学习、保活
 mclan/gui/app.py         tkinter 界面 + 生命周期接线
 mclan/gui/theme.py       深色主题
 mclan/bootstrap.py       WireGuard 随包内置 / 首次运行引导
-assets/vendor/           随包 MSI（当前为 0.5.3 兜底镜像，见 docs/WIREGUARD_BUNDLE.md）
+assets/vendor/           随包 MSI（官方 1.1.1 amd64，SHA256 已核，见 docs/WIREGUARD_BUNDLE.md）
 assets/                  红石块 png + ico
 docs/                    GUI 预览、WireGuard 内置方案
 tools/make_icon.py       图标生成脚本
@@ -101,11 +101,12 @@ tools/make_icon.py       图标生成脚本
   `java.exe`；游戏版本与模组严格一致；两台别用同一正版账号名；房主退世界全体掉线。
 - **管理员权限免不掉**：安装服务与适配器必须提权，内置分发只能省"手动下载"，
   省不了 UAC。
-- **0.5.3 兜底 MSI 命令层面已实证兼容**（见 `docs/WIREGUARD_BUNDLE.md` 对应章节）：
+- **随包 1.1.1 MSI 已实证兼容**（见 `docs/WIREGUARD_BUNDLE.md` 对应章节）：
+  SHA256 与微软 winget 清单逐字一致，OLE 内有数字签名流，构建于 2026-09-20；
   `/installtunnelservice`、`WireGuardTunnel$` 服务名、`wg setconf/show/endpoints`、
-  `DO_NOT_LAUNCH`、WireGuardNT 驱动、MSI 追加 PATH 全部核对通过。
-  由此修过 `WindowsWgBackend` 硬编码 `wg.exe` 的 PATH 刷新缺陷。
-  未验证项：2021 年驱动在较新 Win11 版本上是否被接受、UAC 时序、`sc stop` 竞态。
+  `DO_NOT_LAUNCH`、WireGuardNT 驱动全部核对通过；CAB 内含 wg.exe 与 wireguard.exe。
+  此前由此修过 `WindowsWgBackend` 硬编码 `wg.exe` 的 PATH 刷新缺陷。
+  未验证项：UAC 提权时序、`sc stop` 与适配器就绪之间的竞态。
 
 ## 自测记录
 
@@ -117,8 +118,9 @@ STUN 看到不同公网 IP，判定 symmetric，正好复现"玄学"）。
 ## 待办 / 下一步
 
 - [x] 选定 WireGuard 内置方案并落地引导骨架（A 方案 + `bootstrap.py` + `fetch_vendor.py`）
-- [x] 受限网络下实测取到兜底 MSI（0.5.3，已核验 OLE 头/作者/CAB 内 wg.exe），随包放入 vendor
-- [ ] 若拿到官方 1.1.1 MSI：替换 vendor 内旧文件并核 SHA256（通配逻辑自动改认）
+- [x] 受限网络下实测取到兜底 MSI（0.5.3）并随包放入 vendor
+- [x] 用户经第三方镜像拿到官方 1.1.1 MSI，校验 SHA256/签名流/CAB 后归位，
+  删除 0.5.3 与根目录副本（`tools/adopt_root_msi.py`）
 - [ ] 打包成单 exe（PyInstaller），把 MSI 作为资源带进去
 - [ ] 两台真机联调：先看 NAT 类型，再生成地址簿
 - [ ] 实测 RTT 与 5 ms 基准对照，必要时按运营商调整
