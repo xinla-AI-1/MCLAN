@@ -129,6 +129,18 @@ Windows 上双击 `build.bat`（或 `python tools/build_exe.py`），产物
 模拟 frozen 环境下 `RES_DIR`/`_resources_msi()`/图标/数据目录定位全部通过；
 无头启动打包后的 GUI 不崩溃。
 
+### 直接下载已构建好的 exe（推荐）
+
+不必自己装 Python / PyInstaller：`.github/workflows/build-windows.yml` 在
+GitHub 托管的 `windows-latest` 上构建，**每次推送 main 自动覆盖**同名附件。
+
+- 下载页：https://github.com/xinla-AI-1/MCLAN/releases/tag/MCLAN-latest
+- 直链：https://github.com/xinla-AI-1/MCLAN/releases/download/MCLAN-latest/MCLAN.exe
+- 备用：Actions 最新一次 run 的 `MCLAN-windows-x64` artifact（需登录 GitHub）
+
+CI 构建前会校验随包 MSI 的 SHA-256 与官方清单一致；产物约 14 MB，
+含 WireGuard 1.1.1 MSI 与红石块图标。首次运行会弹一次 UAC 提权。
+
 ---
 
 ## 使用步骤

@@ -86,12 +86,16 @@ assets/vendor/           随包 MSI（官方 1.1.1 amd64，SHA256 已核，见 d
 assets/                  红石块 png + ico
 docs/                    GUI 预览、WireGuard 内置方案
 MCLAN.spec               PyInstaller onefile 配置（MSI/图标作为 datas）
+.github/workflows/build-windows.yml   Windows CI 构建 + 滚动 release
 build.bat                Windows 双击打包入口
 tools/build_exe.py       打包与资源自检
 tools/adopt_root_msi.py  根目录 MSI 校验归位
 tools/fetch_vendor.py    下载 / 本地导入 MSI
 tools/make_icon.py       图标生成脚本
 ```
+
+- **exe 产物下载**：`https://github.com/xinla-AI-1/MCLAN/releases/download/MCLAN-latest/MCLAN.exe`
+  （滚动 release，每次 push main 由 CI 覆盖；页面 `releases/tag/MCLAN-latest`）。
 
 ## 边界与已知坑
 
@@ -134,6 +138,8 @@ tools/make_icon.py       图标生成脚本
   删除 0.5.3 与根目录副本（`tools/adopt_root_msi.py`）
 - [x] 打包配置落地并验证：`MCLAN.spec` + `tools/build_exe.py` + `build.bat`，
   MSI 与图标作为 datas 带进 `_MEIPASS/assets`，`RES_DIR` 与 `DATA_DIR` 分离
-- [ ] 在 Windows 真机跑 `build.bat` 产出 `dist/MCLAN.exe`（PyInstaller 不能交叉编译）
-- [ ] 两台真机联调：先看 NAT 类型，再生成地址簿
+- [x] GitHub Actions 在 `windows-latest` 上真机构建成功（`.github/workflows/build-windows.yml`）：
+  `MCLAN-latest` 滚动 release 的 `MCLAN.exe` 附件 + Actions artifact 双通道；
+  修过 Windows cp1252 控制台中文输出崩溃（`PYTHONUTF8` + stdout reconfigure）
+- [ ] 两台真机跑 exe：先看 NAT 类型，再生成地址簿
 - [ ] 实测 RTT 与 5 ms 基准对照，必要时按运营商调整
